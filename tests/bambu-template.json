@@ -1,0 +1,21 @@
+{
+  "printer_settings_id": "Test printer",
+  "printable_area": ["0x0", "200x0", "200x200", "0x200"],
+  "nozzle_diameter": ["0.4", "0.6"],
+  "extruder_variant_list": ["Standard,High Flow", "Standard"],
+  "filament_settings_id": ["Custom PLA", "Custom PETG"],
+  "filament_colour": ["#FFFFFF", "#CCCCCC"],
+  "filament_multi_colour": ["#FFFFFF", "#CCCCCC"],
+  "filament_colour_type": ["2", "1"],
+  "filament_type": ["PLA", "PETG"],
+  "filament_extruder_variant": ["Standard", "High Flow", "Standard"],
+  "filament_self_index": ["1", "1", "2"],
+  "nozzle_temperature": ["210", "220", "240"],
+  "hot_plate_temp": ["55", "65"],
+  "flush_multiplier": ["1", "1.2"],
+  "flush_volumes_vector": ["110", "130", "150", "170"],
+  "flush_volumes_matrix": ["0", "17", "29", "0", "0", "71", "92", "0"],
+  "different_settings_to_system": ["process", "pla", "petg", "printer"],
+  "filament_dev_ams_drying_time": ["5", "6", "8"],
+  "filament_dev_value_count": ["filament_dev_ams_drying_time:2,1"]
+}

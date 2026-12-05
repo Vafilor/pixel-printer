@@ -1,0 +1,19 @@
+{
+  "name": "pixel-printer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node web/build.mjs",
+    "dev": "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist",
+    "test": "npm run build && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "typescript": "5.7.3"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "three": "0.187.0"
+  }
+}

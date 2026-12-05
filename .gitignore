@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+*.stl
+*.3mf
+.DS_Store

@@ -1,0 +1,18 @@
+[project]
+name = "pixel-printer"
+version = "0.1.0"
+description = "Turn pixel art into 3D-printable reliefs."
+readme = "README.md"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Andrey Melnikov", email = "vafilor@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+pixel-printer = "pixel_printer:main"
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.13.0"]
+build-backend = "uv_build"

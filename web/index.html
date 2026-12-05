@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151922">
+  <meta name="description" content="Draw pixel art and download a printable relief.">
+  <title>Pixel Printer</title>
+  <link rel="license" href="./LICENSE">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {"imports":{"fflate":"./vendor/fflate.js","three":"./vendor/three/three.module.js","three/addons/controls/OrbitControls.js":"./vendor/three/OrbitControls.js"}}
+  </script>
+  <script type="module" src="./js/editor.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span>Pixel Printer</span>
+    </div>
+    <div class="file-actions" aria-label="Artwork">
+      <button id="new" class="button"><i class="icon plus" aria-hidden="true"></i>New</button>
+      <button id="import" class="button"><i class="icon folder" aria-hidden="true"></i>Import</button>
+      <input id="artwork-file" type="file" accept=".json,.3mf" hidden>
+    </div>
+    <div class="export-actions" aria-label="Export">
+      <button id="save-stl" class="button outline">Save STL</button>
+      <button id="save-3mf" class="button primary"><i class="icon download" aria-hidden="true"></i>Save 3MF</button>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <section class="document" aria-labelledby="document-title">
+      <div class="document-bar">
+        <div class="document-heading">
+          <h1 id="document-title">
+            <button type="button" id="rename-document" class="document-name-button" title="Rename artwork">
+              <span id="document-name">Moonrise</span>
+              <i class="icon pencil" aria-hidden="true"></i>
+            </button>
+            <input id="document-name-input" class="document-name-input" type="text" aria-label="Artwork name"
+                   maxlength="80" autocomplete="off" hidden>
+          </h1>
+          <span id="document-grid"></span>
+        </div>
+        <div class="canvas-controls">
+          <div class="view-switch" role="group" aria-label="Artwork view">
+            <button class="button" id="edit-view" aria-pressed="true" aria-controls="stage">Edit</button>
+            <button class="button" id="preview-view" aria-pressed="false" aria-controls="preview-stage">3D Preview</button>
+          </div>
+          <div id="layer-navigation" class="layer-navigation" role="group" aria-label="Active layer">
+            <button id="layer-down" class="square" aria-label="Previous layer" title="Previous layer ([)">−</button>
+            <output id="active-layer" aria-live="polite">Layer 1</output>
+            <button id="layer-up" class="square" aria-label="Next layer" title="Next layer (])">+</button>
+          </div>
+        </div>
+        <div class="history" aria-label="Edit history">
+          <button id="undo" class="button" title="Undo (Ctrl or Command + Z)">Undo</button>
+          <button id="redo" class="button" title="Redo (Ctrl or Command + Shift + Z)">Redo</button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="artwork" tabindex="0" aria-label="Artwork grid. Use the arrow keys to select a cell and Enter to apply the selected tool."></canvas>
+        <div class="tool-rail" role="group" aria-label="Canvas tools">
+          <button class="tool" data-tool="paint" aria-pressed="true" title="Paint (P)"><i class="icon pencil" aria-hidden="true"></i><span>Paint</span></button>
+          <button class="tool" data-tool="erase" aria-pressed="false" title="Erase (E)"><i class="icon eraser" aria-hidden="true"></i><span>Erase</span></button>
+          <button class="tool" data-tool="pick" aria-label="Eyedropper" aria-pressed="false" title="Eyedropper (C)"><i class="icon eyedropper" aria-hidden="true"></i><span>Pick color</span></button>
+          <button class="tool" data-tool="inspect" aria-pressed="false" title="Inspect (I)"><i class="icon layers" aria-hidden="true"></i><span>Inspect</span></button>
+          <button class="tool" data-tool="pan" aria-pressed="false" title="Pan (Space and drag)"><i class="icon pan" aria-hidden="true"></i><span>Pan</span></button>
+        </div>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button id="zoom-out" class="square" aria-label="Zoom out">−</button>
+          <output id="zoom-level">100%</output>
+          <button id="zoom-in" class="square" aria-label="Zoom in">+</button>
+          <button id="fit" class="button" title="Fit artwork in view">Fit</button>
+        </div>
+      </div>
+      <div class="stage preview-stage" id="preview-stage" hidden>
+        <canvas id="preview-canvas" tabindex="0"
+          aria-label="Colored 3D preview of the relief. Use the arrow keys to rotate and plus or minus to zoom."></canvas>
+        <p class="preview-status" id="preview-status" role="status" hidden></p>
+        <div class="preview-toolbar" id="preview-controls" role="group" aria-label="3D preview controls" hidden>
+          <button class="button" data-preview-angle="isometric">Isometric</button>
+          <button class="button" data-preview-angle="top">Top</button>
+          <button class="button" data-preview-angle="front">Front</button>
+          <button class="button" data-preview-angle="right">Right</button>
+          <div class="preview-zoom" role="group" aria-label="Preview zoom">
+            <button class="square" id="preview-zoom-out" aria-label="Zoom out in 3D">−</button>
+            <button class="square" id="preview-zoom-in" aria-label="Zoom in in 3D">+</button>
+          </div>
+        </div>
+      </div>
+      <footer class="canvas-footer">
+        <span id="coordinates">X — &nbsp; Y —</span>
+        <span id="canvas-detail"></span>
+      </footer>
+    </section>
+
+    <aside class="inspector" aria-label="Artwork settings">
+      <section class="panel">
+        <h2>Palette</h2>
+        <div class="palette" id="palette" role="group" aria-label="Paint color">
+          <button type="button" class="add-swatch" id="add-swatch" title="Add color" aria-label="Add color">
+            <i class="icon plus" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="palette-actions">
+          <div>
+            <div class="selected-color">
+              <span id="color-chip" aria-hidden="true"></span>
+              <span id="color-label"></span>
+            </div>
+            <div id="color-usage" class="subtext"></div>
+          </div>
+          <div class="palette-buttons">
+            <button type="button" id="edit-color" class="button outline" aria-label="Edit selected color">Edit</button>
+            <button type="button" id="remove-color" class="button outline" aria-describedby="color-usage" disabled>Remove color</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="brush-panel" aria-labelledby="brushes-heading">
+        <h2 id="brushes-heading">Brushes</h2>
+        <div class="brush-settings">
+          <span>Square</span>
+          <div class="stepper">
+            <button id="brush-size-down" class="square" aria-label="Decrease brush size">−</button>
+            <label><input id="brush-size" type="number" min="1" step="1" value="1" aria-label="Brush size in pixels"> <span>px</span></label>
+            <button id="brush-size-up" class="square" aria-label="Increase brush size">+</button>
+          </div>
+        </div>
+        <p class="subtext" id="layer-support">Dim cells show where you can paint on this layer.</p>
+      </section>
+
+      <section class="panel" id="stack-panel" aria-labelledby="stack-heading">
+        <h2 id="stack-heading">Layer stack</h2>
+        <p class="subtext" id="stack-empty">Inspect a cell to edit its layers.</p>
+        <div id="stack-controls" hidden>
+          <p id="stack-coordinate" class="subtext"></p>
+          <ol id="stack" class="stack" aria-label="Layers from top to bottom"></ol>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Print dimensions</h2>
+        <dl class="measurements">
+          <div><dt>Artwork</dt><dd id="artwork-size"></dd></div>
+          <div><dt>Pixel</dt><dd id="pixel-size"></dd></div>
+          <div><dt>Backing</dt><dd id="backing-size"></dd></div>
+          <div><dt>Max relief</dt><dd id="relief-size"></dd></div>
+        </dl>
+      </section>
+
+      <section class="panel">
+        <h2>Bambu Studio template</h2>
+        <p class="subtext" id="template-info">Choose a saved project for 3MF export.</p>
+        <button id="choose-template" class="button outline template-button">Choose template</button>
+      </section>
+    </aside>
+  </main>
+
+  <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="edit-color-dialog" aria-labelledby="edit-color-title">
+    <form id="edit-color-form">
+      <header class="dialog-header"><h2 id="edit-color-title">Edit color</h2><button type="button" class="square close" data-close="edit-color-dialog" aria-label="Close">×</button></header>
+      <div class="edit-color-fields">
+        <label class="field">Color <input id="edit-color-picker" type="color"></label>
+        <label class="field">Hex color <input id="edit-color-hex" type="text" pattern="#[0-9A-Fa-f]{6}"
+          title="Enter a six-digit hex color such as #79C49B" maxlength="7" autocomplete="off" spellcheck="false" required autofocus></label>
+      </div>
+      <p id="edit-color-scope" hidden></p>
+      <footer class="dialog-actions"><button type="button" class="button outline" data-close="edit-color-dialog">Cancel</button><button type="submit" class="button primary">Apply color</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="new-dialog" aria-labelledby="new-title">
+    <form id="new-form">
+      <header class="dialog-header"><h2 id="new-title">New relief</h2><button type="button" class="square close" data-close="new-dialog" aria-label="Close">×</button></header>
+      <label class="field">Name <input name="name" type="text" value="Untitled" required maxlength="80"></label>
+      <fieldset><legend>Canvas</legend>
+        <label class="field">Columns <input name="columns" type="number" min="1" step="1" value="42" required></label>
+        <label class="field">Rows <input name="rows" type="number" min="1" step="1" value="49" required></label>
+      </fieldset>
+      <fieldset><legend>Pixel (mm)</legend>
+        <label class="field">Width <input name="pixelWidth" type="number" step="any" value="1.35" required></label>
+        <label class="field">Height <input name="pixelHeight" type="number" step="any" value="1.50" required></label>
+        <label class="field">Depth <input name="pixelDepth" type="number" step="any" value="0.40" required></label>
+      </fieldset>
+      <fieldset><legend>Backing (mm)</legend>
+        <label class="field">Width <input name="backingWidth" type="number" step="any" value="63" required></label>
+        <label class="field">Height <input name="backingHeight" type="number" step="any" value="82" required></label>
+        <label class="field">Thickness <input name="thickness" type="number" step="any" value="1.60" required></label>
+        <label class="field">Color <input name="backingColor" type="color" value="#202020"></label>
+      </fieldset>
+      <p id="new-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button outline" data-close="new-dialog">Cancel</button><button type="submit" class="button primary">Create relief</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="template-dialog" aria-labelledby="template-title">
+    <header class="dialog-header"><h2 id="template-title">Use a Bambu Studio template</h2><button type="button" class="square close" data-close="template-dialog" aria-label="Close">×</button></header>
+    <p>In Bambu Studio, select your printer and save an unsliced .3mf project with at least one filament profile.</p>
+    <p>Pixel Printer copies the first filament profile into any extra slots needed for the artwork colors.</p>
+    <label class="field">Saved Bambu Studio project <input id="template-file" type="file" accept=".3mf"></label>
+    <p id="template-error" class="form-error" role="alert"></p>
+    <footer class="dialog-actions"><button type="button" class="button outline" data-close="template-dialog">Cancel</button><button id="use-template" type="button" class="button primary" disabled>Use template</button></footer>
+  </dialog>
+</body>
+</html>

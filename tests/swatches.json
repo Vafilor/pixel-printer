@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "canvas": { "columns": 2, "rows": 1 },
+  "block_mm": { "width": 1.35, "height": 1.50, "depth": 0.40 },
+  "backing": { "width_mm": 4, "height_mm": 3, "thickness_mm": 1.60, "color": "#202020", "swatch_id": "backing" },
+  "palette": [
+    { "id": "backing", "color": "#202020" },
+    { "id": "left", "color": "#000000" },
+    { "id": "right", "color": "#000000" },
+    { "id": "unused", "color": "#79C49B" }
+  ],
+  "blocks": [
+    { "x": 0, "y": 0, "z": 0, "color": "#000000", "swatch_id": "left" },
+    { "x": 1, "y": 0, "z": 0, "color": "#000000", "swatch_id": "right" }
+  ]
+}
