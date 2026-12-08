@@ -9,6 +9,10 @@ export interface Artwork {
   palette?: Swatch[];
 }
 
+export type ArtworkLayout = Pick<Artwork, "canvas" | "block_mm"> & {
+  backing: Pick<Artwork["backing"], "width_mm" | "height_mm" | "thickness_mm">;
+};
+
 function object(value: unknown, name: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${name} must be an object`);

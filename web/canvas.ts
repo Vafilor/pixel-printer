@@ -1,4 +1,4 @@
-import { type Artwork } from "./artwork.js";
+import { type ArtworkLayout } from "./artwork.js";
 import { type CellPosition, type Column, brushBounds } from "./layers.js";
 
 interface Point { x: number; y: number }
@@ -71,7 +71,7 @@ export class GridView {
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   }
 
-  private model(artwork: Artwork) {
+  private model(artwork: ArtworkLayout) {
     const { canvas, block_mm: block, backing } = artwork;
     const baseScale = Math.min(
       Math.max(this.width - (this.width < 520 ? 95 : 146), 1) / backing.width_mm,
@@ -92,7 +92,7 @@ export class GridView {
       gridY: plateY + (plateHeight - gridHeight) / 2 };
   }
 
-  position(artwork: Artwork, point: Point): CellPosition | null {
+  position(artwork: ArtworkLayout, point: Point): CellPosition | null {
     if (point.x < 0 || point.y < 0 || point.x >= this.width || point.y >= this.height) return null;
     const view = this.model(artwork);
     const x = Math.floor((point.x - view.gridX) / view.cellWidth);
@@ -100,7 +100,7 @@ export class GridView {
     return x >= 0 && y >= 0 && x < artwork.canvas.columns && y < artwork.canvas.rows ? { x, y } : null;
   }
 
-  draw(artwork: Artwork, columns: Iterable<Column>, display: GridDisplay): void {
+  draw(artwork: ArtworkLayout, columns: Iterable<Column>, display: GridDisplay): void {
     const { swatches, backingColor, hover, selected, layer, brushSize } = display;
     const context = this.context;
     const { plateX, plateY, plateWidth, plateHeight, cellWidth, cellHeight, gridWidth, gridHeight,

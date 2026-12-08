@@ -121,6 +121,9 @@ button:disabled { cursor: default; opacity: .44; }
 .panel { padding: 18px 21px; border-bottom: 1px solid var(--rule); }
 .panel:last-child { border-bottom: 0; }
 .panel h2 { margin: 0 0 12px; font-size: .925rem; line-height: 1.25; font-weight: 700; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.panel .panel-heading h2 { margin: 0; }
+.panel-heading .button { min-height: 32px; padding: 5px 9px; font-size: .8rem; }
 .palette { display: flex; flex-wrap: wrap; gap: 7px; }
 .swatch, .add-swatch { padding: 0; width: 34px; height: 34px; border-radius: 6px; }
 .swatch { border: 1px solid #ffffff30; background: var(--swatch); }

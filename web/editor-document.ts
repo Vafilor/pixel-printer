@@ -1,4 +1,4 @@
-import { type Artwork, type Block, colors } from "./artwork.js";
+import { type Artwork, type ArtworkLayout, type Block, colors, validate } from "./artwork.js";
 import { type CellPosition, type Column, type LayerBlock, brushBounds, editLayer } from "./layers.js";
 
 const defaultPalette = ["#202020", "#2B6555", "#79C49B", "#B7E3CA", "#F1D7A8"];
@@ -15,7 +15,11 @@ type BrushStroke = {
   last: CellPosition | null;
   blocked?: LayerBlock;
 };
-type HistoryEntry = { changes: ColumnChange[] } | { swatch: { id: string; before: string; after: string } };
+type PrintSettings = { layout: ArtworkLayout; color: string };
+type HistoryEntry =
+  | { changes: ColumnChange[] }
+  | { swatch: { id: string; before: string; after: string } }
+  | { settings: { before: PrintSettings; after: PrintSettings } };
 
 export class EditorDocument {
   readonly backingSwatch: string;
@@ -28,8 +32,10 @@ export class EditorDocument {
   private paletteChanged = false;
   private activeSwatch: string;
   private stroke: BrushStroke | null = null;
+  private currentLayout: ArtworkLayout;
 
-  constructor(readonly original: Artwork) {
+  constructor(private readonly original: Artwork) {
+    this.currentLayout = { canvas: original.canvas, block_mm: original.block_mm, backing: original.backing };
     const byHex = new Map<string, string>();
     for (const { id, color } of original.palette ?? []) {
       this.colors.set(id, color);
@@ -61,6 +67,7 @@ export class EditorDocument {
   }
 
   get stacks(): Iterable<Column> { return this.columns.values(); }
+  get layout(): ArtworkLayout { return this.currentLayout; }
   get swatches(): ReadonlyMap<string, string> { return this.colors; }
   get selectedSwatch(): string { return this.activeSwatch; }
   get strokeSize(): number | undefined { return this.stroke?.size; }
@@ -128,6 +135,36 @@ export class EditorDocument {
     if (this.stroke || before.toUpperCase() === after) return false;
     this.colors.set(id, after);
     this.record({ swatch: { id, before, after } });
+    return true;
+  }
+
+  editPrintSettings(layout: ArtworkLayout, value: string): boolean {
+    if (this.stroke) return false;
+    const current = this.currentLayout;
+    const { canvas, block_mm, backing } = layout;
+    const currentColor = this.colorOf(this.backingSwatch);
+    const color = value.toUpperCase() === currentColor.toUpperCase() ? currentColor : value.toUpperCase();
+    if (canvas.columns === current.canvas.columns && canvas.rows === current.canvas.rows
+      && block_mm.width === current.block_mm.width && block_mm.height === current.block_mm.height
+      && block_mm.depth === current.block_mm.depth && backing.width_mm === current.backing.width_mm
+      && backing.height_mm === current.backing.height_mm && backing.thickness_mm === current.backing.thickness_mm
+      && color === currentColor) return false;
+
+    for (const { x, y } of this.stacks) {
+      if (x >= canvas.columns || y >= canvas.rows) {
+        throw new Error(`The grid would cut off a painted pixel at X ${x}, Y ${y}. Increase the grid size.`);
+      }
+    }
+    const { width_mm, height_mm, thickness_mm } = backing;
+    // Check the new dimensions and color before changing the linked swatch.
+    validate({ ...this.snapshot(), canvas, block_mm, backing: { width_mm, height_mm, thickness_mm, color } });
+    this.currentLayout = {
+      canvas: { ...canvas },
+      block_mm: { ...block_mm },
+      backing: { width_mm, height_mm, thickness_mm },
+    };
+    this.colors.set(this.backingSwatch, color);
+    this.record({ settings: { before: { layout: current, color: currentColor }, after: { layout: this.layout, color } } });
     return true;
   }
 
@@ -203,8 +240,15 @@ export class EditorDocument {
       layers.forEach((id, z) => blocks.push({ x, y, z, color: this.colorOf(id), swatch_id: id }));
     }
     const palette = this.palette().ids.map(id => ({ id, color: this.colorOf(id) }));
-    const backing = { ...this.original.backing, color: this.colorOf(this.backingSwatch), swatch_id: this.backingSwatch };
-    return { ...this.original, backing, blocks, palette };
+    const { canvas, block_mm, backing } = this.layout;
+    return {
+      ...this.original,
+      canvas: { ...this.original.canvas, ...canvas },
+      block_mm: { ...this.original.block_mm, ...block_mm },
+      backing: { ...this.original.backing, ...backing, color: this.colorOf(this.backingSwatch), swatch_id: this.backingSwatch },
+      blocks,
+      palette,
+    };
   }
 
   private createSwatch(color: string): string {
@@ -242,7 +286,7 @@ export class EditorDocument {
   }
 
   private stamp(stroke: BrushStroke, at: CellPosition): void {
-    const { left, right, bottom, top } = brushBounds(at, stroke.size, this.original.canvas);
+    const { left, right, bottom, top } = brushBounds(at, stroke.size, this.layout.canvas);
     for (let y = bottom; y <= top; y++) {
       for (let x = left; x <= right; x++) {
         const cell = { x, y };
@@ -270,8 +314,12 @@ export class EditorDocument {
   private apply(edit: HistoryEntry, state: "before" | "after"): void {
     if ("changes" in edit) {
       for (const change of edit.changes) this.writeColumn(change.at, change[state]);
-    } else {
+    } else if ("swatch" in edit) {
       this.colors.set(edit.swatch.id, edit.swatch[state]);
+    } else {
+      const { layout, color } = edit.settings[state];
+      this.currentLayout = layout;
+      this.colors.set(this.backingSwatch, color);
     }
     this.keepSelectionVisible();
   }

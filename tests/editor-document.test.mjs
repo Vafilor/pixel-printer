@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validate } from "../dist/js/artwork.js";
+import { dimensions, validate } from "../dist/js/artwork.js";
 import { EditorDocument } from "../dist/js/editor-document.js";
 
 const origin = { x: 0, y: 0 };
@@ -198,4 +198,77 @@ test("inspector edits can recolor or remove a lower layer and are independently 
   design.undo();
   design.undo();
   assert.deepEqual(design.layersAt(origin), [bottom, upper]);
+});
+
+test("print settings resize the model and update the backing swatch in a single undoable edit", () => {
+  const original = validate(artwork({
+    blocks: [
+      { ...origin, z: 0, color: "#F1D7A8" },
+      { ...origin, z: 1, color: "#202020" },
+    ],
+  }));
+  const design = new EditorDocument(original);
+  stroke(design, right);
+  const painted = design.snapshot();
+  const next = {
+    canvas: { columns: 7, rows: 4 },
+    block_mm: { width: 1.25, height: 1.5, depth: 0.6 },
+    backing: { width_mm: 10, height_mm: 8, thickness_mm: 2 },
+  };
+  assert.equal(design.editPrintSettings(next, "#112233"), true);
+  const resized = validate(design.snapshot());
+  assert.deepEqual(dimensions(resized), { width: 8.75, height: 6, relief: 1.2 });
+  assert.deepEqual(resized.backing, { ...next.backing, color: "#112233", swatch_id: design.backingSwatch });
+  assert.deepEqual(resized.blocks, painted.blocks.map(block =>
+    block.swatch_id === design.backingSwatch ? { ...block, color: "#112233" } : block));
+  assert.equal(design.undo(), true);
+  assert.deepEqual(design.snapshot(), painted);
+  assert.equal(design.redo(), true);
+  assert.deepEqual(design.snapshot(), resized);
+  design.undo();
+  design.undo();
+  assert.deepEqual(design.snapshot(), original);
+});
+
+test("resizing rejects cropped pixels and a backing smaller than the full grid without changing the artwork", () => {
+  const design = new EditorDocument(artwork());
+  const corner = { x: 5, y: 3 };
+  stroke(design, corner);
+  const before = design.snapshot();
+  const current = design.layout;
+  const color = design.colorOf(design.backingSwatch);
+  assert.throws(() => design.editPrintSettings({
+    ...current, canvas: { columns: 5, rows: 4 },
+  }, "#123456"), /cut off a painted pixel at X 5, Y 3/);
+  assert.throws(() => design.editPrintSettings({
+    ...current, canvas: { columns: 6, rows: 3 },
+  }, color), /cut off a painted pixel/);
+  assert.throws(() => design.editPrintSettings({
+    ...current, backing: { ...current.backing, width_mm: 5 },
+  }, color), /exceeds backing\.width_mm/);
+  assert.deepEqual(design.snapshot(), before);
+  assert.equal(design.undo(), true);
+  assert.equal(design.modified, false);
+});
+
+test("brush bounds follow the resized grid and history restores the grid before restoring its pixels", () => {
+  const design = new EditorDocument(artwork());
+  const color = design.colorOf(design.backingSwatch);
+  assert.equal(design.editPrintSettings(design.layout, color), false);
+  assert.equal(design.editPrintSettings({
+    ...design.layout,
+    canvas: { columns: 7, rows: 4 },
+    backing: { ...design.layout.backing, width_mm: 7 },
+  }, color), true);
+  const extra = { x: 6, y: 0 };
+  assert.equal(stroke(design, extra).changed, true);
+  assert.equal(design.swatchAt(extra, 0), design.selectedSwatch);
+  design.undo();
+  design.undo();
+  assert.equal(design.layout.canvas.columns, 6);
+  assert.deepEqual(design.layersAt(extra), []);
+  design.redo();
+  design.redo();
+  assert.equal(design.layout.canvas.columns, 7);
+  assert.equal(validate(design.snapshot()).blocks[0].x, 6);
 });

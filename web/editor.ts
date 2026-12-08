@@ -1,4 +1,4 @@
-import { type Artwork, dimensions, validate } from "./artwork.js";
+import { type Artwork, type ArtworkLayout, validate } from "./artwork.js";
 import { GridView } from "./canvas.js";
 import { EditorDocument } from "./editor-document.js";
 import { type Template, bambu3mf, binaryStl, read3mfArtwork, readTemplate } from "./export.js";
@@ -58,7 +58,10 @@ const removeColor = element<HTMLButtonElement>("remove-color");
 const colorDialog = element<HTMLDialogElement>("edit-color-dialog");
 const editColorPicker = element<HTMLInputElement>("edit-color-picker");
 const editColorHex = element<HTMLInputElement>("edit-color-hex");
-const newDialog = element<HTMLDialogElement>("new-dialog");
+const settingsDialog = element<HTMLDialogElement>("settings-dialog");
+const settingsForm = element<HTMLFormElement>("settings-form");
+let editingSettings = false;
+let newReliefFields = new FormData(settingsForm);
 const templateDialog = element<HTMLDialogElement>("template-dialog");
 const artworkFile = element<HTMLInputElement>("artwork-file");
 const templateFile = element<HTMLInputElement>("template-file");
@@ -85,7 +88,7 @@ function showNotice(text: string, error = false): void {
 
 function draw(): void {
   if (previewVisible) return;
-  view.draw(design.original, design.stacks, {
+  view.draw(design.layout, design.stacks, {
     swatches: design.swatches, backingColor: design.colorOf(design.backingSwatch), selected,
     hover: activeTool === "pan" || drag ? null : hover,
     layer: activeLayer,
@@ -96,10 +99,13 @@ function draw(): void {
 }
 function updateMeasurements(): void {
   layerCount = design.layerCount;
-  const { block_mm, backing } = design.original;
+  const { canvas, block_mm, backing } = design.layout;
   activeLayer = Math.min(activeLayer, layerCount);
-  const { width, height: artworkHeight } = dimensions({ ...design.original, blocks: [] });
-  element("artwork-size").textContent = millimeters(width, artworkHeight);
+  const fitsGrid = (at: CellPosition) => at.x < canvas.columns && at.y < canvas.rows;
+  if (selected && !fitsGrid(selected)) selected = null;
+  if (hover && !fitsGrid(hover)) hover = null;
+  element("document-grid").textContent = `${canvas.columns} × ${canvas.rows} pixels`;
+  element("artwork-size").textContent = millimeters(canvas.columns * block_mm.width, canvas.rows * block_mm.height);
   element("pixel-size").textContent = millimeters(block_mm.width, block_mm.height, block_mm.depth);
   element("backing-size").textContent = millimeters(backing.width_mm, backing.height_mm, backing.thickness_mm);
   element("relief-size").textContent = millimeters(layerCount * block_mm.depth);
@@ -115,7 +121,7 @@ function updateLayerControls(): void {
   element<HTMLButtonElement>("layer-down").disabled = activeLayer === 0;
   element<HTMLButtonElement>("layer-up").disabled = activeLayer >= layerCount;
   const layerName = `Layer ${activeLayer + 1}`;
-  const depth = design.original.block_mm.depth;
+  const depth = design.layout.block_mm.depth;
   const layerDepth = `${number(activeLayer * depth)}–${number((activeLayer + 1) * depth)} mm above backing`;
   const status = element("active-layer");
   if (status.textContent !== layerName) status.textContent = layerName;
@@ -201,7 +207,7 @@ function renderStack(): void {
   if (!selected) return;
   const at = selected;
   const layers = design.layersAt(at);
-  element("stack-coordinate").textContent = `X ${at.x} · Y ${at.y} · ${millimeters(layers.length * design.original.block_mm.depth)} relief`;
+  element("stack-coordinate").textContent = `X ${at.x} · Y ${at.y} · ${millimeters(layers.length * design.layout.block_mm.depth)} relief`;
   const rows = layers.map((id, index) => {
     const color = design.colorOf(id).toUpperCase();
     const duplicate = duplicateLabels.get(id);
@@ -315,6 +321,7 @@ function finishRename(save: boolean, restoreFocus = false): void {
 function replaceDocument(next: Artwork, title: string): void {
   finishRename(false);
   if (colorDialog.open) colorDialog.close();
+  if (settingsDialog.open && editingSettings) settingsDialog.close();
   generation += 1;
   design = new EditorDocument(next);
   name = title;
@@ -323,7 +330,6 @@ function replaceDocument(next: Artwork, title: string): void {
   activeLayer = 0;
   brushSizeInput.value = "1";
   showDocumentName();
-  element("document-grid").textContent = `${design.original.canvas.columns} × ${design.original.canvas.rows} pixels`;
   setTool("paint");
   view.fit();
   refresh();
@@ -400,7 +406,7 @@ canvas.addEventListener("pointerdown", event => {
     return;
   }
   canvas.focus({ preventScroll: true });
-  const at = view.position(design.original, point);
+  const at = view.position(design.layout, point);
   hover = at;
   if (activeTool === "pick") {
     canvas.setPointerCapture(event.pointerId);
@@ -425,7 +431,7 @@ canvas.addEventListener("pointermove", event => {
     drag = { id: drag.id, ...point };
     return;
   }
-  const at = view.position(design.original, point);
+  const at = view.position(design.layout, point);
   hover = at;
   if (colorPick?.id === event.pointerId) {
     colorPick.swatch = sampleColor(at) ?? colorPick.swatch;
@@ -439,7 +445,7 @@ function endPointer(event: PointerEvent): void {
     const { swatch } = colorPick;
     colorPick = null;
     if (event.type === "pointerup") {
-      hover = view.position(design.original, view.point(event));
+      hover = view.position(design.layout, view.point(event));
       const id = sampleColor(hover) ?? swatch;
       if (activeTool === "pick") setTool("paint");
       announceColorPick(id);
@@ -475,8 +481,9 @@ canvas.addEventListener("keydown", event => {
       return;
     }
     const at = hover ?? selected ?? { x: 0, y: 0 };
-    hover = { x: Math.min(design.original.canvas.columns - 1, Math.max(0, at.x + delta[0])),
-      y: Math.min(design.original.canvas.rows - 1, Math.max(0, at.y + delta[1])) };
+    const { columns, rows } = design.layout.canvas;
+    hover = { x: Math.min(columns - 1, Math.max(0, at.x + delta[0])),
+      y: Math.min(rows - 1, Math.max(0, at.y + delta[1])) };
     draw();
   }
   if (event.key === "Enter" && activeTool !== "pan" && brushPointer === null && !colorPick) {
@@ -495,7 +502,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".tool")) {
 }
 
 document.addEventListener("keydown", event => {
-  if (event.target instanceof HTMLInputElement || newDialog.open || templateDialog.open || colorDialog.open) return;
+  if (event.target instanceof HTMLInputElement || settingsDialog.open || templateDialog.open || colorDialog.open) return;
   const key = event.key.toLowerCase();
   if (key === "z" && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
@@ -592,30 +599,60 @@ element("edit-color-form").addEventListener("submit", event => {
   if (design.editSelectedColor(editColorHex.value)) refresh();
   colorDialog.close();
 });
-element("new").addEventListener("click", () => {
-  element("new-error").textContent = "";
-  newDialog.showModal();
-});
+function settingsField(name: string): HTMLInputElement {
+  return settingsForm.elements.namedItem(name) as HTMLInputElement;
+}
+
+function openSettings(edit: boolean): void {
+  if (brushPointer !== null) return;
+  if (edit) {
+    if (!editingSettings) newReliefFields = new FormData(settingsForm);
+    const { canvas, block_mm, backing } = design.layout;
+    const fields = {
+      columns: canvas.columns, rows: canvas.rows,
+      pixelWidth: block_mm.width, pixelHeight: block_mm.height, pixelDepth: block_mm.depth,
+      backingWidth: backing.width_mm, backingHeight: backing.height_mm, thickness: backing.thickness_mm,
+      backingColor: design.colorOf(design.backingSwatch).toLowerCase(),
+    };
+    for (const [name, value] of Object.entries(fields)) settingsField(name).value = String(value);
+  } else if (editingSettings) {
+    for (const [name, value] of newReliefFields) settingsField(name).value = String(value);
+  }
+  editingSettings = edit;
+  settingsField("name").disabled = edit;
+  element("settings-name").hidden = edit;
+  element("settings-help").hidden = !edit;
+  element("settings-title").textContent = edit ? "Edit print settings" : "New relief";
+  element("apply-settings").textContent = edit ? "Apply changes" : "Create relief";
+  element("settings-error").textContent = "";
+  settingsDialog.showModal();
+  settingsField(edit ? "columns" : "name").focus();
+}
+
+element("new").addEventListener("click", () => openSettings(false));
+element("edit-settings").addEventListener("click", () => openSettings(true));
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-close]")) {
   button.addEventListener("click", () => element<HTMLDialogElement>(button.dataset.close!).close());
 }
-element<HTMLFormElement>("new-form").addEventListener("submit", event => {
+settingsForm.addEventListener("submit", event => {
   event.preventDefault();
-  const data = new FormData(event.currentTarget as HTMLFormElement);
-  const value = (key: string) => Number(data.get(key));
+  const value = (key: string) => settingsField(key).valueAsNumber;
+  const layout: ArtworkLayout = {
+    canvas: { columns: value("columns"), rows: value("rows") },
+    block_mm: { width: value("pixelWidth"), height: value("pixelHeight"), depth: value("pixelDepth") },
+    backing: { width_mm: value("backingWidth"), height_mm: value("backingHeight"), thickness_mm: value("thickness") },
+  };
+  const color = settingsField("backingColor").value;
   try {
-    const next = validate({
-      schema_version: 1,
-      canvas: { columns: value("columns"), rows: value("rows") },
-      block_mm: { width: value("pixelWidth"), height: value("pixelHeight"), depth: value("pixelDepth") },
-      backing: { width_mm: value("backingWidth"), height_mm: value("backingHeight"),
-        thickness_mm: value("thickness"), color: data.get("backingColor") },
-      blocks: [],
-    });
-    replaceDocument(next, String(data.get("name")).trim() || "Untitled");
-    newDialog.close();
+    if (editingSettings) {
+      if (design.editPrintSettings(layout, color)) refresh();
+    } else {
+      const next = validate({ ...layout, schema_version: 1, backing: { ...layout.backing, color }, blocks: [] });
+      replaceDocument(next, settingsField("name").value.trim() || "Untitled");
+    }
+    settingsDialog.close();
   } catch (error) {
-    element("new-error").textContent = message(error);
+    element("settings-error").textContent = message(error);
   }
 });
 

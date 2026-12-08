@@ -142,13 +142,16 @@
         </div>
       </section>
 
-      <section class="panel">
-        <h2>Print dimensions</h2>
+      <section class="panel" aria-labelledby="dimensions-heading">
+        <div class="panel-heading">
+          <h2 id="dimensions-heading">Print dimensions</h2>
+          <button type="button" id="edit-settings" class="button outline" aria-label="Edit print settings" aria-haspopup="dialog">Edit</button>
+        </div>
         <dl class="measurements">
           <div><dt>Artwork</dt><dd id="artwork-size"></dd></div>
           <div><dt>Pixel</dt><dd id="pixel-size"></dd></div>
           <div><dt>Backing</dt><dd id="backing-size"></dd></div>
-          <div><dt>Max relief</dt><dd id="relief-size"></dd></div>
+          <div><dt title="Height of the tallest pixel stack above the backing">Max relief</dt><dd id="relief-size"></dd></div>
         </dl>
       </section>
 
@@ -175,10 +178,11 @@
     </form>
   </dialog>
 
-  <dialog id="new-dialog" aria-labelledby="new-title">
-    <form id="new-form">
-      <header class="dialog-header"><h2 id="new-title">New relief</h2><button type="button" class="square close" data-close="new-dialog" aria-label="Close">×</button></header>
-      <label class="field">Name <input name="name" type="text" value="Untitled" required maxlength="80"></label>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <header class="dialog-header"><h2 id="settings-title">New relief</h2><button type="button" class="square close" data-close="settings-dialog" aria-label="Close">×</button></header>
+      <label class="field" id="settings-name">Name <input name="name" type="text" value="Untitled" required maxlength="80"></label>
+      <p id="settings-help" hidden>Grid changes keep painted cells at the same coordinates. Changing the backing color also updates any pixels painted with its swatch.</p>
       <fieldset><legend>Canvas</legend>
         <label class="field">Columns <input name="columns" type="number" min="1" step="1" value="42" required></label>
         <label class="field">Rows <input name="rows" type="number" min="1" step="1" value="49" required></label>
@@ -194,8 +198,8 @@
         <label class="field">Thickness <input name="thickness" type="number" step="any" value="1.60" required></label>
         <label class="field">Color <input name="backingColor" type="color" value="#202020"></label>
       </fieldset>
-      <p id="new-error" class="form-error" role="alert"></p>
-      <footer class="dialog-actions"><button type="button" class="button outline" data-close="new-dialog">Cancel</button><button type="submit" class="button primary">Create relief</button></footer>
+      <p id="settings-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button outline" data-close="settings-dialog">Cancel</button><button id="apply-settings" type="submit" class="button primary">Create relief</button></footer>
     </form>
   </dialog>
 
