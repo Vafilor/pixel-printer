@@ -226,7 +226,7 @@ legend { padding: 0 5px; font-size: .85rem; }
   .tool { width: 46px; height: 49px; gap: 4px; font-size: .7rem; }
 }
 @media (max-width: 490px) {
-  .export-actions { margin-left: 0; width: 100%; justify-content: flex-end; }
+  .export-actions { margin-left: 0; width: 100%; flex-wrap: wrap; justify-content: flex-end; }
   .canvas-controls { order: 3; flex-basis: 100%; }
   .canvas-footer #canvas-detail { font-size: .73rem; }
   fieldset { flex-wrap: wrap; }

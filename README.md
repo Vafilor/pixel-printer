@@ -13,6 +13,8 @@ npm run dev
 
 [Open the local editor](http://127.0.0.1:4173/) to try the sample design, or choose **New** to start from scratch.
 
+Choose **Save JSON** to download an editable project. Use **Import** to reopen it.
+
 ## Export for printing
 
 - **STL** for single-color printing.

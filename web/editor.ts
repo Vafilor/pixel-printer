@@ -676,9 +676,9 @@ artworkFile.addEventListener("change", async () => {
   }
 });
 
-function download(bytes: Uint8Array, extension: string, mime: string): void {
+function download(contents: string | Uint8Array, extension: string, mime: string): void {
   const filename = `${name.replace(/[^\p{L}\p{N} ._-]+/gu, "-") || "relief"}.${extension}`;
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const url = URL.createObjectURL(new Blob([contents], { type: mime }));
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
@@ -739,6 +739,14 @@ element("use-template").addEventListener("click", () => {
   if (exportAfterTemplate) save3mf();
 });
 element("save-3mf").addEventListener("click", save3mf);
+element("save-json").addEventListener("click", () => {
+  try {
+    const artwork = validate(design.snapshot());
+    download(JSON.stringify(artwork), "json", "application/json");
+  } catch (error) {
+    showNotice(`Could not save JSON. ${message(error)}`, true);
+  }
+});
 element("save-stl").addEventListener("click", () => {
   try {
     download(binaryStl(validate(design.snapshot())), "stl", "model/stl");
